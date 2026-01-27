@@ -5,11 +5,20 @@
 #include "win32.utils.hpp"
 
 #include <optional>
+#include <vector>
+#include <mutex>
 
 #include <windows.h>
 
 namespace saucer
 {
+    /// Hit region for per-region click-through support
+    struct hit_region
+    {
+        std::size_t id;
+        int x, y, width, height;
+    };
+
     struct window_flags
     {
         bool resizable{true};
@@ -57,11 +66,20 @@ namespace saucer
         std::optional<saucer::size> max_size, min_size;
 
       public:
+        // Per-region hit-testing for overlay mode
+        std::vector<hit_region> hit_regions;
+        std::mutex hit_regions_mutex;
+        std::size_t next_hit_region_id{1};
+
+      public:
         template <mode>
         [[nodiscard]] saucer::size scale(saucer::size) const;
 
         template <mode>
         [[nodiscard]] saucer::size offset(saucer::size) const;
+
+      public:
+        [[nodiscard]] bool point_in_hit_region(int x, int y) const;
 
       public:
         static inline std::size_t windows_build;

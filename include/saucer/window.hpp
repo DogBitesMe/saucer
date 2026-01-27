@@ -158,6 +158,15 @@ namespace saucer
         [[sc::thread_safe]] void set_click_through(bool);
 
       public:
+        // Per-region hit-testing for overlay mode with click-through
+        // When click_through is enabled, only clicks within hit regions are handled
+        // Clicks outside hit regions pass through to windows below
+        [[sc::thread_safe]] std::size_t add_hit_region(int x, int y, int width, int height);
+        [[sc::thread_safe]] void remove_hit_region(std::size_t id);
+        [[sc::thread_safe]] void update_hit_region(std::size_t id, int x, int y, int width, int height);
+        [[sc::thread_safe]] void clear_hit_regions();
+
+      public:
         [[sc::thread_safe]] void set_icon(const icon &);
         [[sc::thread_safe]] void set_title(cstring_view);
 

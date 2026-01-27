@@ -2,6 +2,8 @@
 
 #include "win32.app.impl.hpp"
 
+#include <windowsx.h>  // For GET_X_LPARAM, GET_Y_LPARAM
+
 namespace saucer
 {
     using native = window::impl::native;
@@ -98,6 +100,20 @@ namespace saucer
     template size native::offset<mode::add>(saucer::size) const;
     template size native::offset<mode::sub>(saucer::size) const;
 
+    bool native::point_in_hit_region(int x, int y) const
+    {
+        // Note: Caller should hold hit_regions_mutex if needed
+        for (const auto& region : hit_regions)
+        {
+            if (x >= region.x && x < region.x + region.width &&
+                y >= region.y && y < region.y + region.height)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     LRESULT CALLBACK native::wnd_proc(HWND hwnd, UINT msg, WPARAM w_param, LPARAM l_param) // NOLINT(*-recursion)
     {
         const auto atom = application::impl::native::ATOM_WINDOW.get();
@@ -110,6 +126,34 @@ namespace saucer
 
         switch (msg)
         {
+        case WM_NCHITTEST: {
+            // Per-region hit-testing for overlay mode with click-through
+            if (self->platform->flags.click_through)
+            {
+                // Get cursor position in client coordinates
+                POINT pt = {GET_X_LPARAM(l_param), GET_Y_LPARAM(l_param)};
+                ScreenToClient(hwnd, &pt);
+
+                // Check if point is within any hit region
+                std::lock_guard lock(self->platform->hit_regions_mutex);
+                if (!self->platform->hit_regions.empty())
+                {
+                    if (self->platform->point_in_hit_region(pt.x, pt.y))
+                    {
+                        // Point is in a hit region - handle the click
+                        return HTCLIENT;
+                    }
+                    else
+                    {
+                        // Point is outside all hit regions - let click pass through
+                        return HTTRANSPARENT;
+                    }
+                }
+                // If no hit regions registered, full click-through is active
+                return HTTRANSPARENT;
+            }
+            break;
+        }
         case WM_STYLECHANGED: {
             auto &prev         = self->platform->prev_decoration;
             const auto current = self->decorations();

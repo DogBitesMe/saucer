@@ -85,6 +85,13 @@ namespace saucer
         void set_click_through(bool);
 
       public:
+        // Per-region hit-testing for overlay mode
+        std::size_t add_hit_region(int x, int y, int width, int height);
+        void remove_hit_region(std::size_t id);
+        void update_hit_region(std::size_t id, int x, int y, int width, int height);
+        void clear_hit_regions();
+
+      public:
         void set_icon(const icon &);
         void set_title(cstring_view);
 

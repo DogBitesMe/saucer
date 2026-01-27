@@ -419,5 +419,43 @@ namespace saucer
         SetWindowPos(platform->hwnd.get(), nullptr, position.x, position.y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
     }
 
+    std::size_t impl::add_hit_region(int x, int y, int width, int height) // NOLINT(*-function-const)
+    {
+        std::lock_guard lock(platform->hit_regions_mutex);
+        std::size_t id = platform->next_hit_region_id++;
+        platform->hit_regions.push_back({id, x, y, width, height});
+        return id;
+    }
+
+    void impl::remove_hit_region(std::size_t id) // NOLINT(*-function-const)
+    {
+        std::lock_guard lock(platform->hit_regions_mutex);
+        auto& regions = platform->hit_regions;
+        regions.erase(std::remove_if(regions.begin(), regions.end(),
+            [id](const hit_region& r) { return r.id == id; }), regions.end());
+    }
+
+    void impl::update_hit_region(std::size_t id, int x, int y, int width, int height) // NOLINT(*-function-const)
+    {
+        std::lock_guard lock(platform->hit_regions_mutex);
+        for (auto& region : platform->hit_regions)
+        {
+            if (region.id == id)
+            {
+                region.x = x;
+                region.y = y;
+                region.width = width;
+                region.height = height;
+                break;
+            }
+        }
+    }
+
+    void impl::clear_hit_regions() // NOLINT(*-function-const)
+    {
+        std::lock_guard lock(platform->hit_regions_mutex);
+        platform->hit_regions.clear();
+    }
+
     SAUCER_INSTANTIATE_WINDOW_EVENTS(SAUCER_INSTANTIATE_WINDOW_IMPL_EVENT);
 } // namespace saucer

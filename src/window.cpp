@@ -236,5 +236,25 @@ namespace saucer
         return utils::invoke([event, id](auto *impl) { impl->events.remove(event, id); }, m_impl.get());
     }
 
+    std::size_t window::add_hit_region(int x, int y, int width, int height)
+    {
+        return utils::invoke<&impl::add_hit_region>(m_impl.get(), x, y, width, height);
+    }
+
+    void window::remove_hit_region(std::size_t id)
+    {
+        return utils::invoke<&impl::remove_hit_region>(m_impl.get(), id);
+    }
+
+    void window::update_hit_region(std::size_t id, int x, int y, int width, int height)
+    {
+        return utils::invoke<&impl::update_hit_region>(m_impl.get(), id, x, y, width, height);
+    }
+
+    void window::clear_hit_regions()
+    {
+        return utils::invoke<&impl::clear_hit_regions>(m_impl.get());
+    }
+
     SAUCER_INSTANTIATE_WINDOW_EVENTS(SAUCER_INSTANTIATE_WINDOW_EVENT);
 } // namespace saucer
