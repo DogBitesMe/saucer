@@ -35,6 +35,11 @@ namespace saucer
         void add_evaluation(serializer_core::resolver &&, std::string_view);
 
       public:
+        // The executable supplies a link-time dispatch hook. Context contains
+        // data only, never a function pointer or type-erased callable.
+        [[sc::thread_safe]] void set_fixed_dispatch_context(std::shared_ptr<void>);
+
+      public:
         [[sc::thread_safe]] void unexpose();
         [[sc::thread_safe]] void unexpose(const std::string &name);
     };

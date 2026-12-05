@@ -10,6 +10,24 @@
 
 #include <lockpp/lock.hpp>
 
+extern "C" bool saucer_fixed_dispatch_default(
+    const std::shared_ptr<void>&, const saucer::function_data&, saucer::serializer_core::executor&)
+{
+    return false;
+}
+#if defined(_MSC_VER)
+extern "C" bool saucer_fixed_dispatch(
+    const std::shared_ptr<void>&, const saucer::function_data&, saucer::serializer_core::executor&);
+#pragma comment(linker, "/alternatename:saucer_fixed_dispatch=saucer_fixed_dispatch_default")
+#else
+extern "C" __attribute__((weak)) bool saucer_fixed_dispatch(
+    const std::shared_ptr<void>& context, const saucer::function_data& message,
+    saucer::serializer_core::executor& executor)
+{
+    return saucer_fixed_dispatch_default(context, message, executor);
+}
+#endif
+
 namespace saucer
 {
     using lockpp::lock;
@@ -28,6 +46,7 @@ namespace saucer
       public:
         lock<std::unordered_map<std::string, exposed>> functions;
         lock<std::unordered_map<std::size_t, resolver>> evaluations;
+        lock<std::shared_ptr<void>> fixed_context;
 
       public:
         utils::lease<webview::impl *> lease;
@@ -94,6 +113,20 @@ namespace saucer
 
     void smartview_base::impl::call(std::unique_ptr<function_data> message)
     {
+        auto executor = serializer_core::executor{
+            utils::defer(lease, [id = message->id](auto *self, auto result) { return self->resolve(id, result); }),
+            utils::defer(lease, [id = message->id](auto *self, auto error) { return self->reject(id, error); }),
+        };
+        std::shared_ptr<void> context;
+        {
+            auto locked = fixed_context.read();
+            context = *locked;
+        }
+        // A fixed endpoint bypasses the mutable map and std::move_only_function.
+        if (saucer_fixed_dispatch(context, *message, executor))
+        {
+            return;
+        }
         exposed function;
 
         if (auto locked = functions.write(); locked->contains(message->name))
@@ -105,12 +138,13 @@ namespace saucer
             return lease.value()->reject(message->id, std::format("\"No exposed function '{}'\"", message->name));
         }
 
-        auto executor = serializer_core::executor{
-            utils::defer(lease, [id = message->id](auto *self, auto result) { return self->resolve(id, result); }),
-            utils::defer(lease, [id = message->id](auto *self, auto error) { return self->reject(id, error); }),
-        };
-
         return (*function)(std::move(message), std::move(executor));
+    }
+
+    void smartview_base::set_fixed_dispatch_context(std::shared_ptr<void> context)
+    {
+        auto locked = m_impl->fixed_context.write();
+        *locked = std::move(context);
     }
 
     void smartview_base::impl::resolve(std::unique_ptr<result_data> message)
