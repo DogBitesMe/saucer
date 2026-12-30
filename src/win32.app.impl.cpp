@@ -4,6 +4,20 @@ namespace saucer
 {
     using native = application::impl::native;
 
+    HRESULT native::post_webview_message(std::unique_ptr<WebViewMessage> message)
+    {
+        // Only WebView2 callbacks on the owning UI apartment enqueue here.
+        const auto id = ++next_webview_message;
+        webview_messages.emplace(id, std::move(message));
+        if (!PostMessageW(msg_window.get(), WM_WEBVIEW_MESSAGE, static_cast<WPARAM>(id), 0))
+        {
+            const auto error = GetLastError();
+            webview_messages.erase(id);
+            return HRESULT_FROM_WIN32(error);
+        }
+        return S_OK;
+    }
+
     void native::iteration()
     {
         MSG msg{};
@@ -28,6 +42,19 @@ namespace saucer
 
     LRESULT CALLBACK native::wnd_proc(HWND hwnd, UINT msg, WPARAM w_param, LPARAM l_param)
     {
+        if (msg == WM_WEBVIEW_MESSAGE)
+        {
+            auto* self = reinterpret_cast<native*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+            if (self)
+            {
+                auto entry = self->webview_messages.extract(static_cast<std::size_t>(w_param));
+                if (entry)
+                {
+                    entry.mapped()->dispatch();
+                }
+            }
+            return 0;
+        }
         if (msg != WM_SAFE_CALL)
         {
             return DefWindowProcW(hwnd, msg, w_param, l_param);

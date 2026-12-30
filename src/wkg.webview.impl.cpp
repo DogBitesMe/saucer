@@ -293,7 +293,7 @@ namespace saucer
             return;
         }
 
-        self->events.get<event::message>().fire(message).find(status::handled);
+        self->dispatch_message(message);
     }
 
     void native::on_load(WebKitWebView *, WebKitLoadEvent event, impl *self)

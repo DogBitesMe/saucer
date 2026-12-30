@@ -52,6 +52,8 @@ namespace saucer
             return err(GetLastError());
         }
 
+        SetWindowLongPtrW(platform->msg_window.get(), GWLP_USERDATA,
+            reinterpret_cast<LONG_PTR>(platform.get()));
         utils::set_dpi_awareness();
         CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
@@ -68,6 +70,8 @@ namespace saucer
             return;
         }
 
+        SetWindowLongPtrW(platform->msg_window.get(), GWLP_USERDATA, 0);
+        platform->webview_messages.clear();
         UnregisterClassW(platform->id.c_str(), platform->handle);
         CoUninitialize();
     }

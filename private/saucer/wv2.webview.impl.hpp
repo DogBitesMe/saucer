@@ -3,6 +3,7 @@
 #include "webview.impl.hpp"
 
 #include "lease.hpp"
+#include "wv2.fixed-handler.hpp"
 
 #include <map>
 #include <limits>
@@ -74,7 +75,8 @@ namespace saucer
         std::unordered_map<std::string, scheme::resolver> schemes;
 
       public:
-        std::size_t on_resize, on_minimize;
+        std::size_t on_resize{}, on_minimize{};
+        bool window_events_bound{};
         std::optional<saucer::bounds> bounds;
 
       public:
@@ -114,5 +116,25 @@ namespace saucer
 
       public:
         static inline auto bound_events = std::numeric_limits<std::size_t>::max();
+
+      public:
+        unsigned registered_handlers{};
+        EventRegistrationToken handler_tokens[7]{};
+        void detach_handlers();
+        using FixedFullscreenHandler = FixedWebViewHandler<Fullscreen, IUnknown, &native::on_fullscreen>;
+        ComPtr<FixedFullscreenHandler> fullscreenHandler;
+        using FixedResourceHandler = FixedWebViewHandler<ResourceRequested, ICoreWebView2WebResourceRequestedEventArgs, &native::on_resource>;
+        ComPtr<FixedResourceHandler> resourceHandler;
+        using FixedMessageHandler = FixedWebViewHandler<WebMessageHandler, ICoreWebView2WebMessageReceivedEventArgs, &native::on_message>;
+        ComPtr<FixedMessageHandler> messageHandler;
+        using FixedWindowHandler = FixedWebViewHandler<NewWindowRequest, ICoreWebView2NewWindowRequestedEventArgs, &native::on_window>;
+        ComPtr<FixedWindowHandler> windowHandler;
+        using FixedNavigationHandler = FixedWebViewHandler<NavigationStarting, ICoreWebView2NavigationStartingEventArgs, &native::on_navigation>;
+        ComPtr<FixedNavigationHandler> navigationHandler;
+        using FixedDomHandler = FixedWebViewHandler<DOMLoaded, ICoreWebView2DOMContentLoadedEventArgs, &native::on_dom>;
+        ComPtr<FixedDomHandler> domHandler;
+        using FixedFaviconHandler = FixedWebViewHandler<FaviconChanged, IUnknown, &native::on_favicon>;
+        ComPtr<FixedFaviconHandler> faviconHandler;
+
     };
 } // namespace saucer

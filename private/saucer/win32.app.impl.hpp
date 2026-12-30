@@ -3,6 +3,7 @@
 #include "app.impl.hpp"
 
 #include "win32.utils.hpp"
+#include "webview.message.hpp"
 
 #include <unordered_map>
 
@@ -37,6 +38,10 @@ namespace saucer
         static BOOL CALLBACK enum_monitor(HMONITOR, HDC, LPRECT, LPARAM);
 
       public:
+        HRESULT post_webview_message(std::unique_ptr<WebViewMessage>);
+        std::unordered_map<std::size_t, std::unique_ptr<WebViewMessage>> webview_messages;
+        std::size_t next_webview_message{};
+        static constexpr auto WM_WEBVIEW_MESSAGE = WM_USER + 2;
         static constexpr auto WM_SAFE_CALL                 = WM_USER + 1;
         static inline const utils::atom_handle ATOM_WINDOW = GlobalAddAtomW(L"saucer-window");
     };

@@ -38,7 +38,7 @@ namespace saucer
             return;
         }
 
-        impl->events.get<event::message>().fire(message).find(status::handled);
+        impl->dispatch_message(message);
     }
 
     request_interceptor::request_interceptor(webview::impl *impl) : impl(impl) {}

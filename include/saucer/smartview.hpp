@@ -19,7 +19,7 @@ namespace saucer
         struct impl;
 
       protected:
-        std::unique_ptr<impl> m_impl;
+        std::shared_ptr<impl> m_impl;
 
       protected:
         smartview_base(webview &&, std::unique_ptr<serializer_core>);

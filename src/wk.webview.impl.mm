@@ -272,7 +272,7 @@ using namespace saucer;
         return;
     }
 
-    me->events.get<event::message>().fire(message).find(status::handled);
+    me->dispatch_message(message);
 }
 @end
 

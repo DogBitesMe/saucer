@@ -55,7 +55,7 @@ namespace saucer
             return err(status);
         }
 
-        rtn.on<event::message>({{.func = std::bind_front(&impl::on_message, impl), .clearable = false}});
+        // Built-in messages are dispatched directly by impl::dispatch_message.
 
         rtn.inject({.code = impl::creation_script(), .run_at = script::time::creation, .clearable = false});
         rtn.inject({.code = impl::ready_script(), .run_at = script::time::ready, .clearable = false});

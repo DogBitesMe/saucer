@@ -22,6 +22,67 @@ namespace saucer
 {
     using impl = webview::impl;
 
+    void webview::impl::native::detach_handlers()
+    {
+        if (fullscreenHandler)
+        {
+            fullscreenHandler->invalidate();
+        }
+        if (resourceHandler)
+        {
+            resourceHandler->invalidate();
+        }
+        if (messageHandler)
+        {
+            messageHandler->invalidate();
+        }
+        if (windowHandler)
+        {
+            windowHandler->invalidate();
+        }
+        if (navigationHandler)
+        {
+            navigationHandler->invalidate();
+        }
+        if (domHandler)
+        {
+            domHandler->invalidate();
+        }
+        if (faviconHandler)
+        {
+            faviconHandler->invalidate();
+        }
+        if (registered_handlers > 6)
+        {
+            web_view->remove_FaviconChanged(handler_tokens[6]);
+        }
+        if (registered_handlers > 5)
+        {
+            web_view->remove_DOMContentLoaded(handler_tokens[5]);
+        }
+        if (registered_handlers > 4)
+        {
+            web_view->remove_NavigationStarting(handler_tokens[4]);
+        }
+        if (registered_handlers > 3)
+        {
+            web_view->remove_NewWindowRequested(handler_tokens[3]);
+        }
+        if (registered_handlers > 2)
+        {
+            web_view->remove_WebMessageReceived(handler_tokens[2]);
+        }
+        if (registered_handlers > 1)
+        {
+            web_view->remove_WebResourceRequested(handler_tokens[1]);
+        }
+        if (registered_handlers > 0)
+        {
+            web_view->remove_ContainsFullScreenElementChanged(handler_tokens[0]);
+        }
+        registered_handlers = 0;
+    }
+
     impl::impl() = default;
 
     result<> impl::init_platform(const options &opts)
@@ -116,18 +177,89 @@ namespace saucer
 
         set_dev_tools(false);
 
-        auto bind = [this]<typename T, typename... Ts>(T &&func)
+        platform->fullscreenHandler = Make<native::FixedFullscreenHandler>(this);
+        if (!platform->fullscreenHandler)
         {
-            return std::bind_front(std::forward<T>(func), this);
-        };
+            return err(E_OUTOFMEMORY);
+        }
+        if (auto status = platform->web_view->add_ContainsFullScreenElementChanged(
+                platform->fullscreenHandler.Get(), &platform->handler_tokens[0]); FAILED(status))
+        {
+            return err(status);
+        }
+        ++platform->registered_handlers;
 
-        platform->web_view->add_ContainsFullScreenElementChanged(Callback<Fullscreen>(bind(&native::on_fullscreen)).Get(), nullptr);
-        platform->web_view->add_WebResourceRequested(Callback<ResourceRequested>(bind(&native::on_resource)).Get(), nullptr);
-        platform->web_view->add_WebMessageReceived(Callback<WebMessageHandler>(bind(&native::on_message)).Get(), nullptr);
-        platform->web_view->add_NewWindowRequested(Callback<NewWindowRequest>(bind(&native::on_window)).Get(), nullptr);
-        platform->web_view->add_NavigationStarting(Callback<NavigationStarting>(bind(&native::on_navigation)).Get(), nullptr);
-        platform->web_view->add_DOMContentLoaded(Callback<DOMLoaded>(bind(&native::on_dom)).Get(), nullptr);
-        platform->web_view->add_FaviconChanged(Callback<FaviconChanged>(bind(&native::on_favicon)).Get(), nullptr);
+        platform->resourceHandler = Make<native::FixedResourceHandler>(this);
+        if (!platform->resourceHandler)
+        {
+            return err(E_OUTOFMEMORY);
+        }
+        if (auto status = platform->web_view->add_WebResourceRequested(
+                platform->resourceHandler.Get(), &platform->handler_tokens[1]); FAILED(status))
+        {
+            return err(status);
+        }
+        ++platform->registered_handlers;
+
+        platform->messageHandler = Make<native::FixedMessageHandler>(this);
+        if (!platform->messageHandler)
+        {
+            return err(E_OUTOFMEMORY);
+        }
+        if (auto status = platform->web_view->add_WebMessageReceived(
+                platform->messageHandler.Get(), &platform->handler_tokens[2]); FAILED(status))
+        {
+            return err(status);
+        }
+        ++platform->registered_handlers;
+
+        platform->windowHandler = Make<native::FixedWindowHandler>(this);
+        if (!platform->windowHandler)
+        {
+            return err(E_OUTOFMEMORY);
+        }
+        if (auto status = platform->web_view->add_NewWindowRequested(
+                platform->windowHandler.Get(), &platform->handler_tokens[3]); FAILED(status))
+        {
+            return err(status);
+        }
+        ++platform->registered_handlers;
+
+        platform->navigationHandler = Make<native::FixedNavigationHandler>(this);
+        if (!platform->navigationHandler)
+        {
+            return err(E_OUTOFMEMORY);
+        }
+        if (auto status = platform->web_view->add_NavigationStarting(
+                platform->navigationHandler.Get(), &platform->handler_tokens[4]); FAILED(status))
+        {
+            return err(status);
+        }
+        ++platform->registered_handlers;
+
+        platform->domHandler = Make<native::FixedDomHandler>(this);
+        if (!platform->domHandler)
+        {
+            return err(E_OUTOFMEMORY);
+        }
+        if (auto status = platform->web_view->add_DOMContentLoaded(
+                platform->domHandler.Get(), &platform->handler_tokens[5]); FAILED(status))
+        {
+            return err(status);
+        }
+        ++platform->registered_handlers;
+
+        platform->faviconHandler = Make<native::FixedFaviconHandler>(this);
+        if (!platform->faviconHandler)
+        {
+            return err(E_OUTOFMEMORY);
+        }
+        if (auto status = platform->web_view->add_FaviconChanged(
+                platform->faviconHandler.Get(), &platform->handler_tokens[6]); FAILED(status))
+        {
+            return err(status);
+        }
+        ++platform->registered_handlers;
 
         auto on_resize = [this, parent_window](int width, int height)
         {
@@ -159,6 +291,7 @@ namespace saucer
                                                                                 .clearable = false,
                                                                             }});
 
+        platform->window_events_bound = true;
         auto [width, height] = window->size();
 
         on_resize(width, height);
@@ -174,9 +307,12 @@ namespace saucer
             return;
         }
 
-        window->off(window::event::resize, platform->on_resize);
-        window->off(window::event::minimize, platform->on_minimize);
-
+        platform->detach_handlers();
+        if (platform->window_events_bound)
+        {
+            window->off(window::event::resize, platform->on_resize);
+            window->off(window::event::minimize, platform->on_minimize);
+        }
         platform->controller->Close();
 
         if (!platform->cleanup.has_value())

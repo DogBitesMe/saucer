@@ -259,14 +259,9 @@ namespace saucer
 
         auto message = utils::narrow(raw.get());
 
-        auto fire = [message = std::move(message)](impl *self)
-        {
-            self->events.get<event::message>().fire(message).find(status::handled);
-        };
-
-        self->parent->post(utils::defer(self->platform->lease, fire));
-
-        return S_OK;
+        auto pending = std::make_unique<WebViewMessage>(
+            WebViewMessage{self->platform->lease.rent(), std::move(message)});
+        return self->parent->native<false>()->platform->post_webview_message(std::move(pending));
     }
 
     HRESULT native::on_resource(impl *self, ICoreWebView2 *, ICoreWebView2WebResourceRequestedEventArgs *args)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <saucer/webview.hpp>
+#include <saucer/smartview.hpp>
 
 namespace saucer
 {
@@ -98,6 +99,8 @@ namespace saucer
 
       public:
         status on_message(std::string_view);
+        void dispatch_message(std::string_view);
+        std::weak_ptr<smartview_base::impl> message_handler;
 
       public:
         static std::string ready_script();
